@@ -1,0 +1,19 @@
+# Build directories
+build/
+build-*/
+dist/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# IDE / editor / CMake user files
+.vscode/
+.idea/
+CMakeUserPresets.json
+*.user
+
+# OS & temporary artifacts
+.DS_Store
+Thumbs.db
+*.png
