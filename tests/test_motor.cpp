@@ -47,6 +47,20 @@ int main() {
     CHECK(dmSpeed(1.0f) == hex("0000803F") && dmSpeed(1.0f).size() == 4);
     CHECK(dmPosSpeed(1.0f, 2.0f) == hex("0000803F00000040"));
 
+    // DM 0x7FF parameter protocol encode & decode.
+    CHECK(dmParamRead(1, 0x15) == hex("0100331500000000"));
+    CHECK(dmParamWriteFloat(2, 0x15, 12.5f) == hex("0200551500004841"));
+    CHECK(dmParamWriteU32(1, 0x07, 0x12) == hex("0100550712000000"));
+    CHECK(dmParamSave(3) == hex("0300AA0100000000"));
+    {
+        DmParamReply rep;
+        CHECK(dmDecodeParamReply(hex("0200331500004841"), rep));
+        CHECK(rep.canId == 2 && rep.op == kDmParamRead && rep.rid == 0x15 && std::abs(rep.rawFloat - 12.5f) < 1e-6f);
+        CHECK(dmDecodeParamReply(hex("0100550712000000"), rep));
+        CHECK(rep.canId == 1 && rep.op == kDmParamWrite && rep.rid == 0x07 && rep.rawU32 == 0x12);
+        CHECK(!dmDecodeParamReply(hex("0100111500000000"), rep));
+    }
+
     // DJI: frame ids, slots, groups.
     CHECK(djiGroup(DjiType::M3508, 1) == 0 && djiGroup(DjiType::M3508, 4) == 0 && djiGroup(DjiType::M3508, 5) == 1);
     CHECK(djiGroup(DjiType::M2006, 8) == 1 && djiGroup(DjiType::M2006, 9) == -1);

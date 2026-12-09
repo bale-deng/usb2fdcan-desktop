@@ -1,6 +1,7 @@
 #pragma once
 #include <QElapsedTimer>
 #include <QMainWindow>
+#include <QMargins>
 #include <QTimer>
 #include <array>
 #include <memory>
@@ -77,6 +78,7 @@ private:
     void setDark(bool dark);
     void fitDetail();
     void setupDrawer();
+    void setDrawerDocked(bool docked);
     // BusLink: the motor pages send and receive through this window's connection.
     bool connected() const override { return port_ != nullptr; }
     bool sendFrame(int channel, quint32 id, bool extended, const QByteArray &data, QString *error) override;
@@ -126,7 +128,7 @@ private:
     QLabel *statePill_;
     QPushButton *themeButton_;
     std::array<ChannelUi, 2> ch_;
-    QSplitter *vertSplit_ = nullptr, *configSplit_ = nullptr;
+    QSplitter *vertSplit_ = nullptr, *configSplit_ = nullptr, *mainSplit_ = nullptr;
     QToolButton *configToggle_;
     QPushButton *pauseButton_, *latestButton_;
     QPlainTextEdit *detail_;
@@ -145,6 +147,7 @@ private:
     std::array<LoadBar *, 2> loadBar_{};
     std::array<QLabel *, 2> loadText_{};
     QScrollArea *scroll_ = nullptr;
+    QMargins baseRootMargins_;
 };
 
 }  // namespace dingcan

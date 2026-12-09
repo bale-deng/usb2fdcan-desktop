@@ -31,6 +31,18 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure
 
+      - name: Package Linux release
+        run: |
+          mkdir -p dist/USB2FDCAN-linux-x86_64
+          cp build/USB2FDCAN dingcan.py dist/USB2FDCAN-linux-x86_64/
+          tar -czf USB2FDCAN-linux-x86_64.tar.gz -C dist USB2FDCAN-linux-x86_64
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: USB2FDCAN-linux-x86_64
+          path: USB2FDCAN-linux-x86_64.tar.gz
+
   build-windows:
     runs-on: windows-latest
     steps:
@@ -81,8 +93,15 @@ jobs:
         with:
           name: USB2FDCAN-windows-x64
 
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: USB2FDCAN-linux-x86_64
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: USB2FDCAN-windows-x64.zip
+          files: |
+            USB2FDCAN-windows-x64.zip
+            USB2FDCAN-linux-x86_64.tar.gz
           generate_release_notes: true

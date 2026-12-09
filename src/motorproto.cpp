@@ -114,6 +114,73 @@ const char *dmStateName(int state) {
     }
 }
 
+const DmRegInfo kDmRegs[] = {
+    {0x00, "UV_Value", "欠压保护值 (V)", true},
+    {0x01, "KT_Value", "扭矩系数 (N·m/A)", true},
+    {0x02, "OT_Value", "过温保护值 (℃)", true},
+    {0x03, "OC_Value", "过流保护值 (A)", true},
+    {0x04, "ACC", "加速度 (rad/s²)", true},
+    {0x05, "DEC", "减速度 (rad/s²)", true},
+    {0x06, "MAX_SPD", "最大速度 (rad/s)", true},
+    {0x07, "MST_ID", "反馈 Master ID", false},
+    {0x08, "ESC_ID", "接收 CAN ID", false},
+    {0x09, "TIMEOUT", "超时报警时间 (ms)", false},
+    {0x0A, "CTRL_MODE", "控制模式 (1:MIT 2:位置速度 3:速度)", false},
+    {0x15, "PMAX", "位置映射上限 (rad)", true},
+    {0x16, "VMAX", "速度映射上限 (rad/s)", true},
+    {0x17, "TMAX", "力矩映射上限 (N·m)", true},
+    {0x18, "I_BW", "电流环带宽 (Hz)", true},
+    {0x19, "KP_ASR", "速度环 Kp", true},
+    {0x1A, "KI_ASR", "速度环 Ki", true},
+    {0x1B, "KP_APR", "位置环 Kp", true},
+    {0x1C, "KI_APR", "位置环 Ki", true},
+    {0x23, "CAN_BR", "CAN 波特率代码", false},
+};
+const int kDmRegCount = static_cast<int>(sizeof kDmRegs / sizeof kDmRegs[0]);
+
+namespace {
+
+QByteArray dmParamFrame(int canId, quint8 op, quint8 rid, quint32 raw) {
+    QByteArray b(8, '\0');
+    b[0] = static_cast<char>(canId & 0xff);
+    b[1] = static_cast<char>((canId >> 8) & 0xff);
+    b[2] = static_cast<char>(op);
+    b[3] = static_cast<char>(rid);
+    for (int i = 0; i < 4; ++i)
+        b[4 + i] = static_cast<char>((raw >> (8 * i)) & 0xff);
+    return b;
+}
+
+}  // namespace
+
+QByteArray dmParamRead(int canId, quint8 rid) { return dmParamFrame(canId, kDmParamRead, rid, 0); }
+
+QByteArray dmParamWriteFloat(int canId, quint8 rid, float value) {
+    quint32 raw = 0;
+    std::memcpy(&raw, &value, sizeof raw);
+    return dmParamFrame(canId, kDmParamWrite, rid, raw);
+}
+
+QByteArray dmParamWriteU32(int canId, quint8 rid, quint32 value) { return dmParamFrame(canId, kDmParamWrite, rid, value); }
+
+QByteArray dmParamSave(int canId) { return dmParamFrame(canId, kDmParamSave, 0x01, 0); }
+
+bool dmDecodeParamReply(const QByteArray &data, DmParamReply &out) {
+    if (data.size() < 8)
+        return false;
+    const auto *d = reinterpret_cast<const quint8 *>(data.constData());
+    const quint8 op = d[2];
+    if (op != kDmParamRead && op != kDmParamWrite && op != kDmParamSave)
+        return false;
+    out.canId = d[0] | (d[1] << 8);
+    out.op = op;
+    out.rid = d[3];
+    out.rawU32 = static_cast<quint32>(d[4]) | (static_cast<quint32>(d[5]) << 8) |
+                 (static_cast<quint32>(d[6]) << 16) | (static_cast<quint32>(d[7]) << 24);
+    std::memcpy(&out.rawFloat, &out.rawU32, sizeof out.rawFloat);
+    return true;
+}
+
 // ---- DJI ----------------------------------------------------------------------------------
 
 int djiLimit(DjiType type) {

@@ -34,6 +34,33 @@ struct DmFeedback {
 bool dmDecode(const QByteArray &data, const DmRange &range, DmFeedback &out);
 const char *dmStateName(int state);  // 0 disabled, 1 enabled, the rest are fault codes
 
+// DAMIAO 0x7FF parameter read / write / save protocol.
+inline constexpr quint32 kDmParamId = 0x7FF;
+inline constexpr quint8 kDmParamRead = 0x33, kDmParamWrite = 0x55, kDmParamSave = 0xAA;
+
+struct DmRegInfo {
+    quint8 rid;
+    const char *name;
+    const char *desc;
+    bool isFloat;
+};
+extern const DmRegInfo kDmRegs[];
+extern const int kDmRegCount;
+
+QByteArray dmParamRead(int canId, quint8 rid);
+QByteArray dmParamWriteFloat(int canId, quint8 rid, float value);
+QByteArray dmParamWriteU32(int canId, quint8 rid, quint32 value);
+QByteArray dmParamSave(int canId);
+
+struct DmParamReply {
+    int canId = 0;
+    quint8 op = 0;
+    quint8 rid = 0;
+    quint32 rawU32 = 0;
+    float rawFloat = 0;
+};
+bool dmDecodeParamReply(const QByteArray &data, DmParamReply &out);
+
 // ---- DJI ----------------------------------------------------------------------------------
 enum class DjiType { M3508, M2006, Gm6020Voltage, Gm6020Current };
 

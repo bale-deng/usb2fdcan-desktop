@@ -52,12 +52,17 @@ QString arrowImage(const QColor &color) {
 }
 
 const char *const kSheet = R"(
-QMainWindow, QWidget#root { background: @bg@; }
+QMainWindow, QWidget#root, QDialog { background: @bg@; }
 QWidget { color: @text@; }
 QLabel { background: transparent; }
 
 QFrame#card { background: @card@; border: 1px solid @border@; border-radius: 0.9em; }
 QFrame#subcard { background: @inset@; border: 1px solid @border@; border-radius: 0.7em; }
+QGroupBox { background: @card@; border: 1px solid @border@; border-radius: 0.8em; margin-top: 1.1em; padding: 0.8em; font-weight: 600; }
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 0.8em; padding: 0 0.4em; color: @muted@; }
+QCheckBox { spacing: 0.45em; }
+QCheckBox::indicator { width: 1.05em; height: 1.05em; border-radius: 0.3em; border: 1px solid @border@; background: @inset@; }
+QCheckBox::indicator:checked { background: @primary@; border-color: @primary@; }
 
 QLabel[role="muted"] { color: @muted@; }
 QLabel[role="title"] { font-size: 1.6em; font-weight: 700; }
@@ -79,7 +84,7 @@ QPushButton[kind="danger"]:hover { background: @dangerHover@; }
 QToolButton { background: transparent; border: 1px solid transparent; border-radius: 0.6em; padding: 0 0.8em; font-weight: 600; }
 QToolButton:hover { background: @btn@; }
 
-QLineEdit, QComboBox, QSpinBox, QPlainTextEdit {
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit {
     background: @inset@; color: @text@; border: 1px solid @border@; border-radius: 0.6em;
     padding: 0 0.7em; selection-background-color: @select@; selection-color: #ffffff; }
 QLineEdit[cell="true"] { padding: 0 0.1em; }
@@ -87,8 +92,8 @@ QPlainTextEdit { padding: 0.4em 0.7em; }
 QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 2em; border: none; }
 QComboBox::down-arrow { image: url("@arrow@"); width: 0.9em; height: 0.9em; }
 QFrame#sep { background: @border@; border: none; }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QPlainTextEdit:focus { border-color: @primary@; }
-QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled { color: @muted@; }
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QPlainTextEdit:focus { border-color: @primary@; }
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled { color: @muted@; }
 QLineEdit[invalid="true"] { color: @danger@; border-color: @danger@; }
 QComboBox QAbstractItemView { background: @card@; border: 1px solid @border@; outline: 0;
     selection-background-color: @select@; selection-color: #ffffff; }
@@ -116,8 +121,9 @@ QStackedWidget#drawerBody, QWidget#transparent { background: transparent; }
 QPushButton[kind="tab"] { background: transparent; color: @muted@; border-radius: 0.5em; padding: 0.8em 0; }
 QPushButton[kind="tab"]:hover { background: @btn@; color: @text@; }
 QPushButton[kind="tab"]:checked { background: @primary@; color: #ffffff; }
-QPushButton[kind="ghost"] { background: transparent; padding: 0; }
-QPushButton[kind="ghost"]:checked { background: @btn@; }
+QPushButton[kind="ghost"] { background: transparent; padding: 0.25em 0.35em; color: @muted@; border-radius: 0.5em; }
+QPushButton[kind="ghost"]:hover { background: @btn@; color: @text@; }
+QPushButton[kind="ghost"]:checked { background: @primary@; color: #ffffff; }
 QSplitter::handle { background: transparent; }
 QSplitter::handle:hover { background: @border@; border-radius: 0.2em; margin: 0.15em; }
 QSplitter::handle:pressed { background: @primary@; border-radius: 0.2em; margin: 0.15em; }

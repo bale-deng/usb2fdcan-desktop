@@ -22,6 +22,8 @@ public:
     void addPage(MotorPage *page);
     bool open() const { return open_; }
     void setOpen(bool open);
+    bool docked() const { return docked_; }
+    void setDocked(bool docked);
     void relayout();                       // call when the host resizes
     int stripWidth() const { return tabWidth(); }  // width of the always-visible tab strip
     int currentIndex() const;
@@ -31,6 +33,7 @@ public:
 
 signals:
     void opened(bool open);
+    void dockRequested(bool docked);
 
 private:
     int panelWidth() const;
@@ -49,6 +52,7 @@ private:
     QPropertyAnimation slide_{this, "geometry"};
     QTimer closeTimer_, openTimer_;
     bool open_ = false;
+    bool docked_ = false;
 };
 
 }  // namespace dingcan

@@ -128,7 +128,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), model_(new FrameM
     scroll_->setFrameShape(QFrame::NoFrame);
     scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll_->setWidget(central);
-    setCentralWidget(scroll_);
+    scroll_->installEventFilter(this);
+    mainSplit_ = new QSplitter(Qt::Horizontal, this);
+    mainSplit_->setChildrenCollapsible(false);
+    mainSplit_->setHandleWidth(em * 3 / 4);
+    mainSplit_->addWidget(scroll_);
+    setCentralWidget(mainSplit_);
 
     counts_ = new QLabel(this);
     message_ = new QLabel(this);
@@ -158,6 +163,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), model_(new FrameM
     configSplit_->restoreState(settings.value(QStringLiteral("window/splitH")).toByteArray());
     unifyHeights();
     setupDrawer();
+    const int page = settings.value(QStringLiteral("drawer/page"), 0).toInt();
+    if (page >= 0 && page < static_cast<int>(motorPages_.size()))
+        drawer_->setCurrentIndex(page);
+    if (settings.value(QStringLiteral("drawer/docked"), false).toBool()) {
+        setDrawerDocked(true);
+        mainSplit_->restoreState(settings.value(QStringLiteral("window/splitMain")).toByteArray());
+    }
     setConnected(false);
     refreshPorts();
     updateStats();
@@ -188,6 +200,10 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     settings.setValue(QStringLiteral("ui/dark"), dark_);
     settings.setValue(QStringLiteral("window/splitV"), vertSplit_->saveState());
     settings.setValue(QStringLiteral("window/splitH"), configSplit_->saveState());
+    settings.setValue(QStringLiteral("drawer/docked"), drawer_->docked());
+    settings.setValue(QStringLiteral("drawer/page"), drawer_->currentIndex());
+    if (drawer_->docked())
+        settings.setValue(QStringLiteral("window/splitMain"), mainSplit_->saveState());
     for (MotorPage *page : motorPages_)
         page->stopAll();  // while the port is still open, so the motors get their stop frames
     stopAllPeriodic();
@@ -205,13 +221,42 @@ void MainWindow::setupDrawer() {
         motorPages_.push_back(page);
         connect(page, &MotorPage::status, this, [this](const QString &text, bool error) { setMessage(text, error); });
     }
-    drawer_->relayout();
-    // Keep the closed tab strip from covering the content underneath it.
+    connect(drawer_, &Drawer::dockRequested, this, &MainWindow::setDrawerDocked);
+    // Keep the closed tab strip from covering the content underneath it while floating.
     if (QLayout *root = scroll_->widget()->layout()) {
-        QMargins m = root->contentsMargins();
+        baseRootMargins_ = root->contentsMargins();
+        QMargins m = baseRootMargins_;
         m.setRight(m.right() + drawer_->stripWidth());
         root->setContentsMargins(m);
     }
+    drawer_->relayout();
+}
+
+void MainWindow::setDrawerDocked(bool docked) {
+    if (docked == drawer_->docked())
+        return;
+    if (QLayout *root = scroll_->widget()->layout()) {
+        QMargins m = baseRootMargins_;
+        if (!docked)
+            m.setRight(m.right() + drawer_->stripWidth());
+        root->setContentsMargins(m);
+    }
+    if (docked) {
+        drawer_->setDocked(true);
+        mainSplit_->addWidget(drawer_);
+        drawer_->show();
+        if (mainSplit_->sizes().value(1, 0) == 0) {
+            const int total = std::max(width(), 200);
+            mainSplit_->setSizes({total * 55 / 100, total * 45 / 100});
+        }
+    } else {
+        if (drawer_->parentWidget() != this)
+            drawer_->setParent(this);
+        drawer_->setDocked(false);
+        drawer_->show();
+        drawer_->raise();
+    }
+    layoutForWidth();
 }
 
 // Sends one data frame the way the Send panel does: it is logged in the table and counted for the
@@ -932,6 +977,10 @@ void MainWindow::onCellEdited(ChannelUi &ui, int index) {
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == scroll_ && event->type() == QEvent::Resize) {
+        layoutForWidth();
+        return QMainWindow::eventFilter(watched, event);
+    }
     auto *w = qobject_cast<QWidget *>(watched);
     if (w && event->type() == QEvent::Resize && w->property("channel").isValid() && !w->property("cell").isValid()) {
         layoutCells(ch_[static_cast<size_t>(w->property("channel").toInt() - 1)]);
@@ -1030,7 +1079,10 @@ void MainWindow::layoutForWidth() {
     for (int i = 0; i < configSplit_->count(); ++i)
         needed += configSplit_->widget(i)->minimumSizeHint().width();
     const int margins = fontMetrics().height() * 2 + scroll_->verticalScrollBar()->width();
-    const bool stack = width() - margins < needed;
+    const int avail = (drawer_ && drawer_->docked())
+                          ? (scroll_->isVisible() && scroll_->width() > 120 ? scroll_->width() : width() - drawer_->width())
+                          : width();
+    const bool stack = avail - margins < needed;
     if (stack == configStacked_)
         return;
     configStacked_ = stack;

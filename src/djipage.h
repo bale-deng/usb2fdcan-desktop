@@ -54,6 +54,7 @@ private:
     void removeMotor(Motor *m);
     void typeChanged(Motor &m);
     void setEnabled(Motor &m, bool on);
+    void enableAll();
     void sendGroups();
     void tick();
     void zeroTurns(Motor &m);
@@ -63,7 +64,7 @@ private:
     void report(const QString &text, bool error = false) { emit status(text, error); }
 
     QVBoxLayout *list_;
-    QPushButton *sendToggle_;
+    QPushButton *sendToggle_, *enableAllButton_;
     QSpinBox *period_;
     QComboBox *window_;
     WaveformView *wave_;

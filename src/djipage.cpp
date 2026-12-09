@@ -7,6 +7,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSet>
 #include <QSlider>
 #include <QSpinBox>
 #include <QSplitter>
@@ -50,12 +51,15 @@ DjiPage::DjiPage(BusLink *link, QWidget *parent) : MotorPage(link, parent) {
     period_->setSuffix(QStringLiteral(" ms"));
     period_->setButtonSymbols(QAbstractSpinBox::NoButtons);
     sendToggle_ = new QPushButton(QStringLiteral("开始周期发送"), this);
+    enableAllButton_ = new QPushButton(QStringLiteral("全部使能"), this);
+    setButtonKind(enableAllButton_, "primary");
     auto *stop = new QPushButton(QStringLiteral("全部停止"), this);
     setButtonKind(stop, "danger");
     head->addWidget(add);
     head->addWidget(makeLabel(QStringLiteral("发送周期"), "muted", this));
     head->addWidget(period_);
     head->addWidget(sendToggle_);
+    head->addWidget(enableAllButton_);
     head->addWidget(stop);
     root->addLayout(head);
 
@@ -118,6 +122,7 @@ DjiPage::DjiPage(BusLink *link, QWidget *parent) : MotorPage(link, parent) {
         sendToggle_->setText(timer_.isActive() ? QStringLiteral("停止周期发送") : QStringLiteral("开始周期发送"));
         setButtonKind(sendToggle_, timer_.isActive() ? "primary" : "");
     });
+    connect(enableAllButton_, &QPushButton::clicked, this, &DjiPage::enableAll);
     connect(stop, &QPushButton::clicked, this, &DjiPage::stopAll);
     connect(&timer_, &QTimer::timeout, this, &DjiPage::tick);
     connect(period_, &QSpinBox::valueChanged, this, [this](int ms) {
@@ -138,6 +143,14 @@ void DjiPage::addMotor() {
     m.card = makeCard(cl, this);
     m.slot = nextSlot_++;
 
+    QSet<int> usedIds;
+    for (const auto &o : motors_)
+        if (o->channel->currentIndex() == 0)
+            usedIds.insert(o->id->value());
+    int nextId = 1;
+    while (usedIds.contains(nextId) && nextId < 8)
+        ++nextId;
+
     m.channel = new QComboBox(m.card);
     m.channel->addItems({QStringLiteral("CAN1"), QStringLiteral("CAN2")});
     m.type = new QComboBox(m.card);
@@ -145,7 +158,7 @@ void DjiPage::addMotor() {
         m.type->addItem(QString::fromUtf8(t));
     m.id = new QSpinBox(m.card);
     m.id->setRange(1, 8);
-    m.id->setValue(1);
+    m.id->setValue(nextId);
     m.id->setButtonSymbols(QAbstractSpinBox::NoButtons);
     m.command = new QSpinBox(m.card);
     m.command->setButtonSymbols(QAbstractSpinBox::NoButtons);
@@ -286,6 +299,26 @@ void DjiPage::setEnabled(Motor &m, bool on) {
     // Disabling must reach the motor even when the timer is off, otherwise the last command stays latched.
     if (link_->connected())
         sendGroups();
+}
+
+void DjiPage::enableAll() {
+    if (!link_->connected()) {
+        report(QStringLiteral("请先连接串口"), true);
+        return;
+    }
+    for (auto &m : motors_) {
+        QString why;
+        if (conflict(*m, &why)) {
+            report(why, true);
+            continue;
+        }
+        const QSignalBlocker block(m->enable);
+        m->enable->setChecked(true);
+        m->enabled = true;
+        m->enable->setText(QStringLiteral("停止输出"));
+        setButtonKind(m->enable, "danger");
+    }
+    sendGroups();
 }
 
 void DjiPage::zeroTurns(Motor &m) {

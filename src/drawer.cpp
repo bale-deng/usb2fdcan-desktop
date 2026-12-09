@@ -29,9 +29,9 @@ Drawer::Drawer(QWidget *host) : QFrame(host), host_(host) {
     tabLayout_->setContentsMargins(em / 4, em, em / 4, em / 2);
     tabLayout_->setSpacing(em / 2);
     tabLayout_->addStretch(1);
-    pin_ = new QPushButton(QStringLiteral("📌"), tabs_);
+    pin_ = new QPushButton(QStringLiteral("固定"), tabs_);
     pin_->setCheckable(true);
-    pin_->setToolTip(QStringLiteral("固定面板，不再自动收起"));
+    pin_->setToolTip(QStringLiteral("固定到主窗口右侧分栏（不再浮动遮挡）"));
     pin_->setProperty("kind", "ghost");
     tabLayout_->addWidget(pin_);
     row->addWidget(tabs_);
@@ -51,8 +51,12 @@ Drawer::Drawer(QWidget *host) : QFrame(host), host_(host) {
             setOpen(false);
     });
     connect(&openTimer_, &QTimer::timeout, this, [this] {
-        if (tabs_->underMouse())
+        if (!docked_ && tabs_->underMouse())
             setOpen(true);
+    });
+    connect(pin_, &QPushButton::toggled, this, [this](bool on) {
+        pin_->setText(on ? QStringLiteral("浮动") : QStringLiteral("固定"));
+        emit dockRequested(on);
     });
     host_->installEventFilter(this);
     tabs_->installEventFilter(this);
@@ -81,7 +85,33 @@ QRect Drawer::hiddenRect() const {
     return QRect(host_->width() - tabWidth(), 0, w, host_->height());
 }
 
+void Drawer::setDocked(bool docked) {
+    if (docked == docked_)
+        return;
+    docked_ = docked;
+    {
+        const QSignalBlocker block(pin_);
+        pin_->setChecked(docked);
+        pin_->setText(docked ? QStringLiteral("浮动") : QStringLiteral("固定"));
+    }
+    slide_.stop();
+    openTimer_.stop();
+    closeTimer_.stop();
+    if (docked) {
+        open_ = true;
+        setMinimumWidth(tabWidth() + fontMetrics().height() * 34);
+        setMaximumWidth(QWIDGETSIZE_MAX);
+        emit opened(true);
+    } else {
+        setMinimumWidth(0);
+        setMaximumWidth(QWIDGETSIZE_MAX);
+        relayout();
+    }
+}
+
 void Drawer::relayout() {
+    if (docked_)
+        return;
     slide_.stop();
     setGeometry(open_ ? shownRect() : hiddenRect());
     raise();
@@ -115,9 +145,15 @@ void Drawer::setCurrentIndex(int index) {
 }
 
 void Drawer::setOpen(bool open) {
+    if (docked_ && !open)
+        return;
     if (open == open_)
         return;
     open_ = open;
+    if (docked_) {
+        emit opened(true);
+        return;
+    }
     slide_.stop();
     slide_.setStartValue(geometry());
     slide_.setEndValue(open ? shownRect() : hiddenRect());
@@ -131,6 +167,8 @@ bool Drawer::pointerInside() const {
 }
 
 bool Drawer::eventFilter(QObject *watched, QEvent *event) {
+    if (docked_)
+        return QFrame::eventFilter(watched, event);
     if (watched == host_ && event->type() == QEvent::Resize)
         relayout();
     switch (event->type()) {

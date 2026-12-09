@@ -14,6 +14,7 @@
 
 #include "djipage.h"
 #include "dmpage.h"
+#include "drawer.h"
 #include "htpage.h"
 #include "mainwindow.h"
 #include "motorproto.h"
@@ -166,6 +167,45 @@ int main(int argc, char **argv) {
     // Feedback at 0x10100: 0.25 turn, 0.5 turn/s, 1 N.m.
     feed(1, 0x10100, true, QByteArray::fromHex("0E00C409D0076400"));
     CHECK(hasText(ht, QStringLiteral("0.2500")) && hasText(ht, QStringLiteral("0.500")));
+
+    // ---- Multi-motor auto-increment IDs & shared Master ID feedback routing ----
+    button(dm, QStringLiteral("＋ 添加电机"))->click();
+    pump();
+    auto dmSpins = dm->findChildren<QSpinBox *>();
+    QList<int> dmCanIds, dmMasterIds;
+    for (auto *s : dmSpins) {
+        if (s->maximum() == 255)
+            dmCanIds << s->value();
+        else if (s->maximum() == 0x7ff)
+            dmMasterIds << s->value();
+    }
+    CHECK(dmCanIds == QList<int>({1, 2}));
+    CHECK(dmMasterIds == QList<int>({0x11, 0x12}));
+    // Put both DM motors on Master ID 0x00 and ensure feedback for ID 2 reaches motor 2.
+    for (auto *s : dmSpins) {
+        if (s->maximum() == 0x7ff)
+            s->setValue(0);
+    }
+    feed(1, 0x00, false, QByteArray::fromHex("12" "8000" "800" "800" "2A" "27"));
+    CHECK(hasText(dm, QStringLiteral("42")) && hasText(dm, QStringLiteral("39")));
+
+    button(ht, QStringLiteral("＋ 添加电机"))->click();
+    pump();
+    QList<int> htIds;
+    for (auto *s : ht->findChildren<QSpinBox *>())
+        if (s->maximum() == 126)
+            htIds << s->value();
+    CHECK(htIds == QList<int>({1, 2}));
+
+    // ---- Drawer docking & undocking ----
+    auto *drawer = child<Drawer>(&w);
+    CHECK(!drawer->docked());
+    button(drawer, QStringLiteral("固定"))->click();
+    pump();
+    CHECK(drawer->docked());
+    button(drawer, QStringLiteral("浮动"))->click();
+    pump();
+    CHECK(!drawer->docked());
 
     // ---- Disconnect: the pages stop and nothing is left running.
     button(&w, QStringLiteral("断开串口"))->click();

@@ -6,6 +6,7 @@
 #include "motorpage.h"
 #include "motorproto.h"
 
+class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
@@ -19,8 +20,7 @@ namespace dingcan {
 class WaveformView;
 
 // 高擎 (HT) debug page for the 3532 and 4438: position, speed and temperature display plus torque,
-// position-speed and MIT control. The protocol comes from ECR-PR, whose own comments say it has not
-// been verified, so the page says so and every control frame is sent only when asked for.
+// position-speed and MIT control, multi-motor bus support, and per-motor config dialog.
 class HtPage : public MotorPage {
     Q_OBJECT
 public:
@@ -35,10 +35,14 @@ private:
         QWidget *card = nullptr;
         QComboBox *channel, *model, *mode;
         QSpinBox *id;
+        QCheckBox *pollIdle;
         QStackedWidget *modes;
         QDoubleSpinBox *torque, *turns, *speed, *limit, *mitTurns, *mitSpeed, *kp, *kd, *mitTorque;
-        QLabel *state, *readout;
+        QLabel *state, *warn, *readout;
         QPushButton *run;
+        double maxTorque = 5.0, maxSpeed = 5.0, maxTurns = 3.2767, maxKp = 800.0, maxKd = 200.0;
+        bool useCustomIds = false;
+        quint32 customCmdId = 0, customMitId = 0, customFbId = 0;
         int series = 0, slot = 0;
         bool running = false, seen = false;
         double lastRx = 0;
@@ -47,16 +51,23 @@ private:
 
     void addMotor();
     void removeMotor(Motor *m);
+    void openConfig(Motor &m);
+    void applyLimits(Motor &m);
+    void refreshConflicts();
+    void startAll();
     void sendSimple(Motor &m, quint8 mode, const QString &what);
     void sendControl(Motor &m);
     void setRunning(Motor &m, bool on);
     void tick();
     bool send(Motor &m, quint32 id, const QByteArray &data);
+    quint32 cmdId(const Motor &m) const;
+    quint32 mitId(const Motor &m) const;
+    quint32 fbId(const Motor &m) const;
     Motor *find(int channel, quint32 id);
     void report(const QString &text, bool error = false) { emit status(text, error); }
 
     QVBoxLayout *list_;
-    QPushButton *sendToggle_;
+    QPushButton *sendToggle_, *startAllButton_;
     QSpinBox *period_;
     QComboBox *window_;
     WaveformView *wave_;
